@@ -1,0 +1,59 @@
+name: Test and build
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Dependencies and unit tests
+        run: |
+          python -m pip install -r observer/tools/requirements.txt
+          python -m unittest discover -s observer/tests -v
+          python -m unittest discover -s tests -p 'test_*.py' -v
+          python tools/check_publication.py
+          node --check observer/frontend/assets/app.js
+          sh -n observer/agent/install_user_agent.sh
+      - name: Generate isolated synthetic configuration
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from manage import initialize
+          initialize(Path('examples/servers.json'), 'http://127.0.0.1:12780',
+                     'gpu-viewer', 'CI-Only-Test-Password-123!')
+          PY
+      - name: Build and integration test
+        run: |
+          docker compose -p gpu-compute-observer --env-file observer/.env -f observer/docker-compose.yml config --quiet
+          docker compose -p gpu-compute-observer --env-file observer/.env -f observer/docker-compose.yml up -d --build --wait --wait-timeout 180
+          python tests/smoke_center.py
+      - name: Validate Nginx access boundaries
+        run: |
+          docker run -d --name observer-proxy --network host \
+            -v "$PWD/examples/nginx/gpu-observer.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "$PWD/examples/nginx:/etc/nginx/allowlists:ro" nginx:alpine
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/ || true)
+            if [ "$code" = "401" ]; then break; fi
+            sleep 1
+          done
+          test "$code" = "401"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/ingest)" = "403"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -d '{}' http://127.0.0.1:8080/api/v1/ingest)" = "403"
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -p gpu-compute-observer --env-file observer/.env -f observer/docker-compose.yml logs --tail=100
+      - name: Stop synthetic stack
+        if: always()
+        run: |
+          docker rm -f observer-proxy || true
+          docker compose -p gpu-compute-observer --env-file observer/.env -f observer/docker-compose.yml down

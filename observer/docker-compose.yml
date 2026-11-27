@@ -1,0 +1,65 @@
+services:
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gpu_observer
+      POSTGRES_USER: gpu_observer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run manage.py init}
+    volumes:
+      - ../runtime/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gpu_observer -d gpu_observer"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    networks: [internal]
+
+  app:
+    image: gpu-compute-observer:local
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://gpu_observer:${POSTGRES_PASSWORD}@db:5432/gpu_observer
+      AGENT_TOKENS_FILE: /run/config/agent_tokens.json
+      SERVERS_FILE: /run/config/servers.json
+      SAMPLE_INTERVAL_SECONDS: ${SAMPLE_INTERVAL_SECONDS:-5}
+      RETENTION_DAYS: ${RETENTION_DAYS:-30}
+      OFFLINE_AFTER_SECONDS: ${OFFLINE_AFTER_SECONDS:-45}
+      IDLE_MEMORY_THRESHOLD_MB: ${IDLE_MEMORY_THRESHOLD_MB:-50}
+      REPORT_TIMEZONE: ${REPORT_TIMEZONE:-UTC}
+      IP_REPORT_URL: ${IP_REPORT_URL:-}
+      IP_REPORT_TIMEOUT_SECONDS: ${IP_REPORT_TIMEOUT_SECONDS:-3}
+      IP_REPORT_CACHE_SECONDS: ${IP_REPORT_CACHE_SECONDS:-10}
+      IP_REPORT_MAX_AGE_SECONDS: ${IP_REPORT_MAX_AGE_SECONDS:-900}
+      IP_REPORT_ALLOWED_NETWORKS: ${IP_REPORT_ALLOWED_NETWORKS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7}
+      VIEWER_USERNAME: ${VIEWER_USERNAME:-gpu-viewer}
+      VIEWER_PASSWORD_SHA256: ${VIEWER_PASSWORD_SHA256:?run manage.py init}
+    volumes:
+      - ../runtime/agent_tokens.json:/run/config/agent_tokens.json:ro
+      - ../runtime/servers.json:/run/config/servers.json:ro
+    ports:
+      - "${MONITOR_BIND_ADDRESS:-127.0.0.1}:${MONITOR_PORT:-12780}:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks: [internal]
+
+networks:
+  internal:

@@ -1,0 +1,12 @@
+{
+  "servers": [
+    {
+      "id": "node-1",
+      "name": "GPU Node 1",
+      "gpu_count": 1,
+      "device": "NVIDIA GPU",
+      "ip_report_hostname": "gpu-node-1",
+      "description": "Example node; replace with your own inventory"
+    }
+  ]
+}

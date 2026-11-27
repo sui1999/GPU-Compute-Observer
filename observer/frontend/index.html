@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#0b1320">
+    <meta name="color-scheme" content="dark">
+    <title>GPU Compute Observer</title>
+    <link rel="stylesheet" href="/assets/styles.css?v=20260913-dashboard-4">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <p class="eyebrow">GPU COMPUTE OBSERVER</p>
+          <h1>GPU 资源监控</h1>
+        </div>
+        <nav id="server-filter" class="server-filter" aria-label="服务器视图">
+          <button type="button" class="active" data-server-filter="all" aria-pressed="true">总览</button>
+        </nav>
+        <div class="header-tools">
+        <div class="controls" aria-label="统计周期">
+          <button data-period="today">今天</button>
+          <button class="active" data-period="7d">近 7 天</button>
+          <button data-period="30d">近 30 天</button>
+          <button id="refresh" class="refresh">⟳ 刷新</button>
+        </div>
+          <p class="header-time"><span id="updated">尚未更新</span><small>GPU COMPUTE OBSERVER</small></p>
+        </div>
+      </header>
+
+      <section class="summary-band">
+        <section id="summary" class="summary" aria-live="polite"></section>
+      </section>
+      <div id="error" class="error" role="alert" hidden></div>
+      <section id="servers" class="servers" aria-live="polite">
+        <div class="loading">正在读取监控数据…</div>
+      </section>
+      <footer><span>GPU COMPUTE OBSERVER</span><span>新数据到达后自动刷新</span></footer>
+    </main>
+
+    <dialog id="history-dialog">
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow">24 HOURS</p>
+          <h2 id="history-title">GPU 历史</h2>
+        </div>
+        <button id="history-close" aria-label="关闭">×</button>
+      </div>
+      <div id="history-content" class="history-content">正在加载…</div>
+    </dialog>
+
+    <dialog id="disk-dialog">
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow">STORAGE DETAILS</p>
+          <h2 id="disk-title">磁盘详情</h2>
+        </div>
+        <button id="disk-close" aria-label="关闭">×</button>
+      </div>
+      <div id="disk-content" class="disk-content"></div>
+    </dialog>
+
+    <script src="/assets/app.js?v=20260913-dashboard-4" defer></script>
+  </body>
+</html>

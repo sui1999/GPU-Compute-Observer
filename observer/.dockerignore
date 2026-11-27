@@ -1,0 +1,10 @@
+# The image only needs application sources, never local deployment state.
+*
+!backend/
+!backend/**
+!frontend/
+!frontend/**
+!tools/
+!tools/ip_report.py
+**/__pycache__/
+**/*.py[cod]
